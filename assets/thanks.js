@@ -87,6 +87,7 @@
     if (!me.confirmed) { show("t-pending"); return; }
     fill(me);
     show("t-ok");
+    if (window.KurantAds) window.KurantAds.registered();   // Meta CompleteRegistration, only with consent (consent.js)
   }).catch(function () { show("t-error"); });
 
   function fill(me) {

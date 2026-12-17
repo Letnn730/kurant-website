@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>Launch calendar (private) – Kurant</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230B0B0C'/%3E%3Cpath d='M14 18H86L73 40H27Z' fill='white'/%3E%3Cpath d='M31 47H69L50 79Z' fill='%2300D2FF'/%3E%3C/svg%3E">
+<script src="../../assets/theme.js?v=20261120"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<link rel="stylesheet" href="../../assets/site.css?v=20261216">
+<style>
+  /* Private page: the launch calendar. Edit the dates and tasks below; plan.js colours them from today's date.
+     A task with data-done="YYYY-MM-DD" is done. A stage or task whose end date has passed without being done shows as late. */
+  .plan { padding-block: 40px 80px; display: grid; gap: 28px; }
+  .plan-head { display: grid; gap: 10px; }
+  .plan-head h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.1; }
+  .plan-sub { color: var(--mute); max-width: 70ch; }
+  .plan-stats { display: flex; flex-wrap: wrap; gap: 12px; }
+  .stat { border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; background: var(--surface); min-width: 150px; display: grid; gap: 2px; }
+  .stat b { font-size: 24px; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 12.5px; color: var(--mute); font-family: var(--mono); letter-spacing: .04em; text-transform: uppercase; }
+  .bar { position: relative; height: 10px; border-radius: 6px; background: var(--surface-2); overflow: hidden; }
+  .bar i { position: absolute; inset: 0 auto 0 0; background: var(--cyan, #00D2FF); border-radius: 6px; }
+  .bar-legend { display: flex; justify-content: space-between; font-size: 12px; color: var(--mute); font-family: var(--mono); }
+  .stage { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 22px; display: grid; gap: 14px; }
+  .stage-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; }
+  .stage h2 { font-size: 21px; line-height: 1.25; }
+  .stage .when { font-family: var(--mono); font-size: 13px; color: var(--mute); }
+  .pill { font-family: var(--mono); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; border-radius: 999px; padding: 3px 9px; border: 1px solid var(--line); color: var(--mute); white-space: nowrap; }
+  .is-now .pill-s { border-color: #00D2FF; color: #00D2FF; }
+  .is-done .pill-s { border-color: #3BD37A; color: #3BD37A; }
+  .is-late .pill-s { border-color: #FF6B5B; color: #FF6B5B; }
+  .stage.is-now { border-color: #00D2FF; }
+  .stage.is-done { opacity: .72; }
+  .tasks { list-style: none; padding: 0; margin: 0; display: grid; gap: 0; }
+  .tasks li { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: start; padding-block: 10px; border-top: 1px solid var(--line); }
+  .tasks li::before { content: ""; width: 14px; height: 14px; margin-top: 4px; border-radius: 4px; border: 1.5px solid var(--mute); }
+  .tasks li.is-done::before { background: #3BD37A; border-color: #3BD37A; }
+  .tasks li.is-now::before { border-color: #00D2FF; box-shadow: 0 0 0 3px rgba(0, 210, 255, .18); }
+  .tasks li.is-late::before { border-color: #FF6B5B; }
+  .tasks li.is-done .t { color: var(--mute); }
+  .tasks .t small { display: block; color: var(--mute); font-size: 13.5px; margin-top: 2px; }
+  .tasks .d { font-family: var(--mono); font-size: 12.5px; color: var(--mute); white-space: nowrap; text-align: right; }
+  .gate { border-left: 3px solid #00D2FF; padding: 8px 12px; background: var(--surface-2); border-radius: 0 8px 8px 0; font-size: 14.5px; }
+  .gate b { font-family: var(--mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: #00D2FF; margin-right: 6px; }
+  .side { display: grid; gap: 14px; }
+  .side h2 { font-size: 19px; }
+  .side table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  .side td { border-top: 1px solid var(--line); padding: 9px 6px; vertical-align: top; }
+  .side td:first-child { font-family: var(--mono); font-size: 13px; color: var(--mute); white-space: nowrap; width: 1%; }
+  .log { color: var(--mute); font-size: 14px; }
+  @media (max-width: 600px) { .tasks li { grid-template-columns: 22px 1fr; } .tasks .d { grid-column: 2; text-align: left; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><span class="brand-word">KURANT</span></a>
+    <div class="top-actions" style="margin-left:auto">
+      <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch to light theme" title="Switch to light theme">
+        <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg>
+        <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 14.6A8.4 8.4 0 0 1 9.4 3.8a8.4 8.4 0 1 0 10.8 10.8z"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap plan" data-launch="2027-03-16" data-start="2026-12-16" data-end="2027-04-15">
+  <header class="plan-head">
+    <p class="eyebrow">Private · not linked, not indexed</p>
+    <h1>Kurant launch calendar</h1>
+    <p class="plan-sub">From the finished module to the last day of the Kickstarter campaign. Each stage ends with a check: move on when it's true, not when the date comes. If something runs early or late, the dates below move with it.</p>
+    <div class="plan-stats">
+      <div class="stat"><b data-k="today">–</b><span>Today</span></div>
+      <div class="stat"><b data-k="stage">–</b><span>Current stage</span></div>
+      <div class="stat"><b data-k="launch">–</b><span>Days to launch · Tue Mar 16</span></div>
+      <div class="stat"><b data-k="tasks">–</b><span>Tasks done</span></div>
+    </div>
+    <div class="bar" aria-hidden="true"><i data-k="bar" style="width:0"></i></div>
+    <div class="bar-legend"><span>Dec 16</span><span>Pre-launch Feb 1</span><span>Launch Mar 16</span><span>End Apr 15</span></div>
+  </header>
+
+  <!-- Stage 1 -->
+  <section class="stage" data-from="2026-12-16" data-to="2027-01-10">
+    <div class="stage-top"><h2>1 · Finish the product</h2><span class="when">Dec 16 → Jan 10</span><span class="pill pill-s"></span></div>
+    <ul class="tasks">
+      <li data-done="2026-12-16"><span class="t">Bike turns on and off from the app<small>Confirmed on the bike before Dec 16.</small></span><span class="d">done</span></li>
+      <li data-from="2026-12-16" data-to="2026-12-17"><span class="t">Send Adeline the reply (accept 500 €, sponsorship dates, English subtitles)<small>She can record right away: she doesn't need the pictures.</small></span><span class="d">Dec 17</span></li>
+      <li data-from="2026-12-16" data-to="2027-01-03"><span class="t">Assemble the module in the Crown R8 (Front P3i, carrier P8k)</span><span class="d">by Jan 3</span></li>
+      <li data-from="2026-12-28" data-to="2027-01-10"><span class="t">Real rides on the KT bike: assist change from the phone, phone dies mid-ride, rain and cold<small>Fix what comes up before filming.</small></span><span class="d">by Jan 10</span></li>
+      <li data-from="2026-12-16" data-to="2027-01-10"><span class="t">Background music in Suno, made and downloaded on a paid plan<small>Calm, discreet, under the voice. Free-plan songs can't be used in ads.</small></span><span class="d">by Jan 10</span></li>
+      <li data-from="2026-12-20" data-to="2027-01-10"><span class="t">Receive Adeline's recordings (WAV) and sign her AI-use agreement; pay her invoice</span><span class="d">by Jan 10</span></li>
+    </ul>
+    <p class="gate"><b>Done when</b>the module has done several real rides without problems.</p>
+  </section>
+
+  <!-- Stage 2 -->
+  <section class="stage" data-from="2027-01-11" data-to="2027-01-24">
+    <div class="stage-top"><h2>2 · Film and edit</h2><span class="when">Jan 11 → Jan 24</span><span class="pill pill-s"></span></div>
+    <ul class="tasks">
+      <li data-from="2027-01-11" data-to="2027-01-17"><span class="t">Shoot the photos and clips in <code>docs/asset-spec.md</code><small>Module on the bars, stock display (before), install steps, unedited bench clip, real app screen recording.</small></span><span class="d">by Jan 17</span></li>
+      <li data-from="2027-01-14" data-to="2027-01-21"><span class="t">Edit the full video (about 1 min 15) on Adeline's voice and the Suno track</span><span class="d">by Jan 21</span></li>
+      <li data-from="2027-01-18" data-to="2027-01-24"><span class="t">English version: the same video with English subtitles</span><span class="d">by Jan 24</span></li>
+      <li data-from="2027-01-18" data-to="2027-01-24"><span class="t">Three or four ad cuts of 15–30 s, vertical 9:16 and square 1:1, FR and EN subtitles<small>Stock display against the phone in the first 3 seconds.</small></span><span class="d">by Jan 24</span></li>
+      <li data-from="2027-01-18" data-to="2027-01-24"><span class="t">Kickstarter hero image (real photo, no small text) and GIFs</span><span class="d">by Jan 24</span></li>
+    </ul>
+    <p class="gate"><b>Done when</b>the video, the short cuts and the photos are finished.</p>
+  </section>
+
+  <!-- Stage 3 -->
+  <section class="stage" data-from="2027-01-18" data-to="2027-01-31">
+    <div class="stage-top"><h2>3 · Open the pages</h2><span class="when">Jan 18 → Jan 31</span><span class="pill pill-s"></span></div>
+    <ul class="tasks">
+      <li data-from="2027-01-18" data-to="2027-01-24"><span class="t">Real photos on kurant.ca, in place of the illustrations</span><span class="d">by Jan 24</span></li>
+      <li data-from="2027-01-18" data-to="2027-01-25"><span class="t">Finish the Kickstarter page and submit it for review, launch date Tue Mar 16<small>Kickstarter needs your ID and a bank account at this step.</small></span><span class="d">by Jan 25</span></li>
+      <li data-from="2027-01-25" data-to="2027-01-31"><span class="t">Kickstarter pre-launch page live ("Notify me on launch"); <code>campaign.json</code> → <code>prelaunch</code>, launch 2027-03-16</span><span class="d">by Jan 31</span></li>
+      <li data-from="2027-01-18" data-to="2027-01-31"><span class="t">Meta Business account and ad account; connect Kickstarter's Meta event ("Notify me" counts as a lead)</span><span class="d">by Jan 31</span></li>
+      <li data-from="2027-01-25" data-to="2027-01-31"><span class="t">Meta pixel ID in <code>assets/consent.js</code> (the cookie banner turns on with it); "Automatic advanced matching" left off</span><span class="d">by Jan 31</span></li>
+      <li data-from="2027-01-25" data-to="2027-01-31"><span class="t">Confirm the sponsorship start date (Feb 1) to Adeline</span><span class="d">by Jan 31</span></li>
+    </ul>
+    <p class="gate"><b>Done when</b>the pre-launch page is live and has a link you can share.</p>
+  </section>
+
+  <!-- Stage 4 -->
+  <section class="stage" data-from="2027-02-01" data-to="2027-03-15">
+    <div class="stage-top"><h2>4 · Build the audience</h2><span class="when">Feb 1 → Mar 15</span><span class="pill pill-s"></span></div>
+    <ul class="tasks">
+      <li data-from="2027-02-01" data-to="2027-02-14"><span class="t">Ad test: CAD 15–20 a day, two or three cuts, Canada and US<small>Measure the cost per Kickstarter follower. Above about $5, change the cut or the audience before spending more.</small></span><span class="d">Feb 1 → 14</span></li>
+      <li data-from="2027-02-15" data-to="2027-03-15"><span class="t">Scale the cuts and audiences that bring cheap followers</span><span class="d">Feb 15 → Mar 15</span></li>
+      <li data-from="2027-02-01" data-to="2027-03-15"><span class="t">Every week: a dev log entry, posts in e-bike communities (r/ebikes, KT groups, Endless Sphere)</span><span class="d">weekly</span></li>
+      <li data-from="2027-02-01" data-to="2027-03-15"><span class="t">Every one or two weeks: an email to the kurant.ca list (FR and EN), one call to action: follow the pre-launch page</span><span class="d">bi-weekly</span></li>
+      <li data-from="2027-03-02" data-to="2027-03-02"><span class="t">Go / no-go: about 220 Kickstarter followers (a third of the goal on day one)<small>Under about 150: move the launch date rather than launch weak.</small></span><span class="d">Tue Mar 2</span></li>
+      <li data-from="2027-03-09" data-to="2027-03-15"><span class="t">Launch emails written and scheduled in Resend (FR and EN), referral leaders 30 min early</span><span class="d">by Mar 15</span></li>
+    </ul>
+    <p class="gate"><b>Done when</b>the go / no-go number is reached on Mar 2.</p>
+  </section>
+
+  <!-- Stage 5 -->
+  <section class="stage" data-from="2027-03-16" data-to="2027-04-15">
+    <div class="stage-top"><h2>5 · Launch and campaign</h2><span class="when">Mar 16 → Apr 15</span><span class="pill pill-s"></span></div>
+    <ul class="tasks">
+      <li data-from="2027-03-16" data-to="2027-03-16"><span class="t">Launch (Tuesday morning): Kickstarter notifies the followers, the list gets the launch email; <code>campaign.json</code> → <code>live</code></span><span class="d">Tue Mar 16</span></li>
+      <li data-from="2027-03-16" data-to="2027-04-15"><span class="t">Ads keep running; an update every few days</span><span class="d">30 days</span></li>
+      <li data-from="2027-04-13" data-to="2027-04-15"><span class="t">Final 48 hours: last-chance email and posts</span><span class="d">Apr 13 → 15</span></li>
+      <li data-from="2027-04-16" data-to="2027-05-15"><span class="t">After the campaign: incorporate Forge (Forge Laurentienne inc.); stop the sponsored ads and tell Adeline</span><span class="d">after Apr 15</span></li>
+    </ul>
+    <p class="gate"><b>Done when</b>the campaign ends funded.</p>
+  </section>
+
+  <section class="stage side">
+    <h2>Adeline (voice-over) · key terms</h2>
+    <table>
+      <tr><td>500 €</td><td>Recording of the whole text, one round of pick-ups, web use for 1 year (Kickstarter, kurant.ca, Kurant's social accounts, extracts included).</td></tr>
+      <tr><td>+150 €/mo</td><td>Sponsored ads, about Feb 1 → Apr 15. Asked whether it is billed per started month (3 months = 450 €).</td></tr>
+      <tr><td>+300 €/yr</td><td>Each extra year of use. Asked whether videos already online (the Kickstarter page) can stay without it.</td></tr>
+      <tr><td>AI</td><td>Signed commitment: her recordings are never used to train an AI or to generate audio. No AI voice fixes; pick-ups go through her.</td></tr>
+    </table>
+  </section>
+
+  <section class="side">
+    <h2>Changes</h2>
+    <p class="log">2026-12-16 · Calendar created from the plan agreed in chat: launch Tuesday March 16, 2027; English version by subtitles.</p>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap"><p>Kurant par FORGE · private page</p></div>
+</footer>
+<script src="plan.js?v=20261216" defer></script>
+</body>
+</html>
