@@ -38,7 +38,9 @@ French at `/`, English at `/en/`. Plain HTML, CSS and JS: no build step.
 | `schema.sql` | D1 schema for a new database |
 | `migrations/0002_prelaunch.sql` | Run once on the existing database to add the pre-launch list |
 | `migrations/0003_events.sql` | Run once on the existing database to add the funnel counters (`events` table). Until then `/api/event` answers 503 and the page carries on |
-| `_headers` | Security headers (CSP, HSTS), and no-cache on `/assets/` so browsers always check for a newer CSS, JS or `campaign.json`. The home pages also tag their CSS and JS links with `?v=DATE`: bump it on both home pages when you change those files, and keep the shared `site.css` tags in the journal, privacy, thank-you and 404 pages in step. Also bump shared script tags on any other page loading a changed file |
+| `assets/consent.js` | Cookie banner (Quebec Law 25) and Meta's pixel. Off until `META_PIXEL_ID` is set at the top of the file: then a banner asks first, with Refuse and Accept side by side, and the pixel loads only after Accept. The answer stays on the device (`localStorage` key `kurant-consent`); a "Témoins" / "Cookies" link in the footer reopens it. Sends `Lead` when the form is sent and `CompleteRegistration` on the thank-you page, only with consent. See "Cookie banner and Meta pixel" below |
+| `prive/`, `functions/prive/_middleware.js` | Private pages, behind a password (`PLAN_PASSWORD`): `prive/plan/` is the launch calendar. Not linked, not in the sitemap, never indexed or cached. See "Private pages" below |
+| `_headers` | Security headers (CSP, HSTS; the CSP allows Meta's pixel hosts, used only after consent), and no-cache on `/assets/` so browsers always check for a newer CSS, JS or `campaign.json`. The home pages also tag their CSS and JS links with `?v=DATE`: bump it on both home pages when you change those files, and keep the shared `site.css` tags in the journal, privacy, thank-you and 404 pages in step. Also bump shared script tags on any other page loading a changed file |
 | `404.html`, `robots.txt`, `sitemap.xml` | Not-found page, crawler rules, sitemap with FR/EN alternates |
 | `assets/og-fr.png`, `assets/og-en.png` | Share images (1200 × 630) for social posts |
 
@@ -73,6 +75,30 @@ Edit only `assets/campaign.json`, then push:
 - `launch`: `YYYY-MM-DD`, shown in the pre-launch banner.
 - `kurant.ca/kickstarter` follows the same file: use it on flyers, QR codes and social bios.
 - To preview a state before switching, open any non-production URL with `?campaign=prelaunch`, `live` or `funded`.
+
+## Cookie banner and Meta pixel
+
+The site sets no cookies by default. To measure the sign-ups that come from Facebook and Instagram ads:
+
+1. In Meta's **Events Manager**, create a pixel (Data sources → Connect data → Web). Copy its **Pixel ID** (digits only).
+2. In the pixel's **Settings**, leave **Automatic advanced matching** off. The privacy policy says no email address or form answer is sent to Meta; that setting would send them.
+3. Paste the ID into `META_PIXEL_ID` at the top of `assets/consent.js`, bump `consent.js?v=` on the pages that load it, and merge.
+
+From then on, every visitor sees the banner once. Nothing from Meta loads until they press Accept. Events sent with consent: `PageView` on every page, `Lead` when the sign-up form is sent, `CompleteRegistration` when the thank-you page opens on a confirmed email. In Ads Manager, optimise sign-up campaigns for `CompleteRegistration` (confirmed emails only).
+
+- To see the banner before an ID exists, open a preview URL (not kurant.ca) with `?cookies=preview`. Nothing is loaded in preview.
+- If the banner text or the tools change, bump `VERSION` in `consent.js` so everyone is asked again, and update `confidentialite/` and `en/privacy/` (section `#temoins` / `#cookies`).
+- Kickstarter's own Meta event (the "Notify me on launch" button) is set up on Kickstarter's side and needs nothing here.
+
+## Private pages
+
+`kurant.ca/prive/…` is behind a password and answers 404 until one is set.
+
+1. Pages project → **Settings → Variables and secrets** → add `PLAN_PASSWORD`, type **Secret**, Production (and Preview if you want it on previews). Use a password manager to make one.
+2. Redeploy (or merge the next PR).
+3. Open `https://kurant.ca/prive/plan/`. The browser asks for a user name and password: any user name works, only the password is checked.
+
+`prive/plan/index.html` holds the launch calendar: edit the dates and tasks there. `plan.js` colours each stage and task from today's date (Montreal time): a task with `data-done="YYYY-MM-DD"` is done; one whose `data-to` date has passed shows as late. Add a line under "Changes" when the plan moves.
 
 ## Updating compatibility
 

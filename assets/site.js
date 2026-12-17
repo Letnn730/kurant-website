@@ -340,6 +340,7 @@
           else say("ok", T.done(email));
           if (res.dev_links) devLink(res.dev_links.confirmUrl);
           track("signup_submit_ok");
+          if (window.KurantAds) window.KurantAds.lead();   // Meta Lead, only if the visitor accepted cookies (consent.js)
           sentEmail = email;
           showDetails();
         }
